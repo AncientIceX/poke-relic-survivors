@@ -39,7 +39,7 @@ jobs:
       - name: Build offline package
         run: |
           set -euo pipefail
-          BUILD_TOOLS=$(ls -1 $ANDROID_HOME/build-tools | sort -V | tail -n 1)
+          BUILD_TOOLS=35.0.0
           BT_DIR="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
           PLATFORM_DIR=$(ls -1d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)
           ANDROID_JAR="$PLATFORM_DIR/android.jar"

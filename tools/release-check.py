@@ -26,8 +26,11 @@ def check():
         for name,v in [('name',root.attrib['package']),('versionCode',code),('versionName',version)]:
             require(name+"='"+v+"'" in info,'bad manifest: '+name)
         signed=out('apksigner','verify','--print-certs')
-        cert=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)',signed)
-        require(len(cert)==1 and cert[0].lower()==os.environ['CERT'].replace(':','').lower(),'signer mismatch')
+        cert=re.findall(r'(?im)^\s*Signer[^\n]*?certificate SHA-256 digest:\s*([a-f0-9:]{64,95})\s*$',signed)
+        print('Signature checks:',len(cert),'certificate records')
+        if not cert: print('apksigner labels:',[s.split(':',1)[0] for s in signed.splitlines()][:14])
+        expected=os.environ['CERT'].strip().replace(':','').lower()
+        require(re.fullmatch('[0-9a-f]{64}',expected) and {x.lower().replace(':','') for x in cert}=={expected},'signer mismatch')
         with zipfile.ZipFile(apk) as z:
             require(z.testzip() is None and 'classes.dex' in z.namelist(),'broken APK')
             for f in assets:require(z.read(f.as_posix())==f.read_bytes(),'asset mismatch: '+str(f))
