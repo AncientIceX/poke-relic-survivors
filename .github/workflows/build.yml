@@ -1,29 +1,44 @@
-name: Build PokéSurvivors Full Offline Android APK
-
+name: Android offline release
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
-
+  push:
+    tags: ['v*']
 permissions:
-  contents: write
-
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
         with:
-          distribution: 'temurin'
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
           java-version: '17'
-
-      - name: Build & Sign Full Offline APK
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate version, resources and game
         run: |
-          set -e
+          set -euo pipefail
+          version=$(python3 tools/release-check.py)
+          if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "APK=PokeSurvivors-v$version.apk" >> "$GITHUB_ENV"
+          node --check assets/www/assets/vs-game.js
+          for t in tools/check-*.cjs; do SIM_SECONDS=265 node "$t"; done
+          for d in n1 n2 n3; do
+            for seed in 12345 9801; do DIFF=$d SEED=$seed LIMIT=3600 node tools/endurance.cjs; done
+          done
+      - name: Build offline package
+        run: |
+          set -euo pipefail
           BUILD_TOOLS=$(ls -1 $ANDROID_HOME/build-tools | sort -V | tail -n 1)
           BT_DIR="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
           PLATFORM_DIR=$(ls -1d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)
@@ -43,11 +58,11 @@ jobs:
             -bootclasspath "$ANDROID_JAR" \
             -classpath "$ANDROID_JAR" \
             -d build/obj \
-            build/gen/de/newaii/pokebonk/R.java \
+            build/gen/de/newaii/pokebonk/world/R.java \
             src/de/newaii/pokebonk/MainActivity.java
 
           # 3. Convert to DEX with d8
-          "$BT_DIR/d8" --lib "$ANDROID_JAR" --release --output build/apk build/obj/de/newaii/pokebonk/*.class
+          "$BT_DIR/d8" --lib "$ANDROID_JAR" --release --output build/apk build/obj/de/newaii/pokebonk/*.class build/obj/de/newaii/pokebonk/world/*.class
 
           # 4. Package APK with all 2,370+ offline assets
           "$BT_DIR/aapt" package -f \
@@ -62,30 +77,31 @@ jobs:
           # 5. Zipalign
           "$BT_DIR/zipalign" -f -p 4 build/PokeSurvivors-unsigned.apk build/PokeSurvivors-aligned.apk
 
-          # 6. Generate keystore & Sign APK
-          keytool -genkeypair -v \
-            -keystore build/release.keystore \
-            -alias pokebonk \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass pokebonk123 -keypass pokebonk123 \
-            -dname "CN=PokeSurvivors, OU=Game, O=Newaii, L=Tokyo, S=Tokyo, C=JP"
-
-          "$BT_DIR/apksigner" sign \
-            --ks build/release.keystore \
-            --ks-key-alias pokebonk \
-            --ks-pass pass:pokebonk123 \
-            --key-pass pass:pokebonk123 \
-            --out PokeSurvivors-v5.2.0.apk \
-            build/PokeSurvivors-aligned.apk
-
-          ls -lh PokeSurvivors-v5.2.0.apk
-
-      - name: Publish GitHub Release
+          echo "BT=$BT_DIR" >> "$GITHUB_ENV"
+      - name: Sign with persistent identity and verify
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+          PASS: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+          ALIAS: ${{ vars.ANDROID_SIGNING_ALIAS }}
+          CERT: ${{ vars.ANDROID_SIGNING_SHA256 }}
         run: |
-          TAG="v5.2.0"
-          gh release delete "$TAG" --yes || true
-          gh release create "$TAG" PokeSurvivors-v5.2.0.apk \
-            --title "PokéSurvivors v5.2.0 (真实尸潮动态密度重构 + 局内4页签武器/道具/羁绊/合成表暂停详情面板)" \
-            --notes "1) 新增【📋局内构筑与技能详情面板】（自动暂停游戏）：局内随时点击右上角「📋详情」或直接点击顶部任意武器槽、携带道具槽、同伴槽、遗物徽章，即可打开4页签详情面板（⚔️武器详情：实时预估伤害、实际冷却秒数、已嵌词条说明、距离★超武还差哪个Lv.2催化道具；🎒道具详情：已携带道具效果与催化状态+未拥有道具图鉴；🧬遗物&羁绊：本命特性、基因遗物、6大元素套装进度、同伴六维与全局海克斯；📖合成表：23种★超武与6种★★合体超武速查表）。2) 揪出并彻底修复《v5.1.0》依然偏简单的3大底层机制原因：① 重构怪潮刷新率为「动态保底补怪机制（同屏常驻60~115只怪）」而非固定每秒2~3只（解决中期AOE把屏幕清空后站在原地等怪刷的真空问题）；② 砍断「首领连环免费弹窗宝箱链」：传说Boss刷新间隔拉长至60s+，击杀Boss改为在地面掉落实体宝箱（需走位突围拾取），普通小怪回归固定1~2点经验；③ 基础技能冷却从0.74s拉回1.15s~1.65s正统区间，使攻速/冷却缩减道具真正体现价值。"
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$ks"' EXIT
+          : "${STORE:?Signing keystore required}" "${PASS:?Signing password required}" "${CERT:?Pin the signing certificate}"
+          printf %s "$STORE" | base64 -d > "$ks"
+          "$BT/apksigner" sign --ks "$ks" --ks-key-alias "${ALIAS:-pokebonk}" --ks-pass env:PASS --key-pass env:PASS --out "$APK" build/PokeSurvivors-aligned.apk
+          python3 tools/release-check.py "$APK"
+          sha256sum "$APK" > SHA256SUMS
+      - name: Publish new version and verify remote bytes
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CERT: ${{ vars.ANDROID_SIGNING_SHA256 }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" "$APK" SHA256SUMS --verify-tag --title "$GITHUB_REF_NAME" --notes '世界篇：九区探索、队伍成长、招式回忆、战绩与存档保护。独立安装，与旧版并存，存档不互通。'
+          gh release download "$GITHUB_REF_NAME" --pattern "$APK" --dir verified
+          cmp "$APK" "verified/$APK"
+          python3 tools/release-check.py "verified/$APK"

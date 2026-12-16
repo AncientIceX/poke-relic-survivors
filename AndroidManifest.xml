@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="de.newaii.pokebonk"
-    android:versionCode="520"
-    android:versionName="5.2.0"
+    package="de.newaii.pokebonk.world"
+    android:versionCode="530"
+    android:versionName="5.3.0"
     android:installLocation="auto">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
@@ -13,7 +13,7 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
     <application
-        android:label="PokéSurvivors"
+        android:label="PokéSurvivors 世界篇"
         android:icon="@drawable/ic_launcher"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
@@ -21,8 +21,8 @@
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
 
         <activity
-            android:name=".MainActivity"
-            android:label="PokéSurvivors"
+            android:name="de.newaii.pokebonk.MainActivity"
+            android:label="PokéSurvivors 世界篇"
             android:exported="true"
             android:screenOrientation="sensorPortrait"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density"

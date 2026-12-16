@@ -61,7 +61,10 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         String ua = s.getUserAgentString();
-        s.setUserAgentString(ua + " PokeSurvivorsAndroid/3.8.0");
+        try {
+            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            s.setUserAgentString(ua + " PokeSurvivorsAndroid/" + version);
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -171,12 +174,14 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
+            webView.evaluateJavascript("window.restoreForeground && window.restoreForeground()", null);
         }
     }
 
     @Override
     protected void onPause() {
         if (webView != null) {
+            webView.evaluateJavascript("window.suspendBattle && window.suspendBattle()", null);
             webView.onPause();
         }
         super.onPause();
@@ -186,10 +191,13 @@ public class MainActivity extends Activity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (webView != null) {
-                webView.evaluateJavascript(
-                    "window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));",
-                    null
-                );
+                if (event.getRepeatCount() > 0) return true;
+                webView.evaluateJavascript("window.handleGameBack ? window.handleGameBack() : true",
+                    new android.webkit.ValueCallback<String>() {
+                        @Override public void onReceiveValue(String result) {
+                            if ("false".equals(result) && !isFinishing()) moveTaskToBack(true);
+                        }
+                    });
                 return true;
             }
         }

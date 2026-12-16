@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>宝可梦幸存者 v5.2.0 — 真实尸潮压力·局内构筑详情面板</title>
+  <title>宝可梦幸存者 v5.3.0 — 真实尸潮压力·局内构筑详情面板</title>
   <style>
     * {
       box-sizing: border-box;
@@ -551,11 +551,12 @@
   <canvas id="game"></canvas>
 
   <!-- Fullscreen Scrollable Portrait Main Menu -->
+  <div role="status" id="save-warning" style="display:none;position:fixed;top:5px;left:5%;width:90%;z-index:9999;background:#632825;color:white;text-align:center;pointer-events:none;font-size:13px;padding:6px"></div>
   <div id="scr-menu">
     <div class="vs-panel menu-wrap">
       <div class="title-banner">
-        <h1>⚡ 宝可梦幸存者 v5.2.0 · 尸潮重构 & 局内图鉴版 ⚡</h1>
-        <p>全开放跨属性武器池 · 招式+被动合成★超武 · 双超武★合体技 · 基因改造遗物</p>
+        <h1>⚡ 宝可梦幸存者 v5.3.0 · 尸潮重构 & 局内图鉴版 ⚡</h1>
+        <p>等级领悟 · 招式熟练度 · 晶体强化 · 携带道具催化</p>
       </div>
 
       <div>
@@ -574,7 +575,7 @@
       </div>
 
       <div>
-        <b style="font-size:12px;color:#ffe066;display:block;margin-bottom:4px;">3. 选择狩猎秘境（波次高潮 & 传说头目降临）</b>
+        <b style="font-size:12px;color:#ffe066;display:block;margin-bottom:4px;">3. 连续世界 · 九大地区</b>
         <div id="stage-list" style="display:flex;flex-direction:column;gap:5px;"></div>
       </div>
 
@@ -583,6 +584,7 @@
         <button id="btn-evolutions" class="vs-btn" style="flex:1;">📖 超武合成 & 构筑图鉴</button>
         <button id="btn-unlock-all" class="vs-btn" style="padding:8px 8px;font-size:11px;">🔓 全解锁</button>
       </div>
+      <button id="btn-history" class="vs-btn blue" style="width:100%;padding:9px;margin-bottom:6px">冒险记录 · 最近 20 局</button>
       <button id="btn-start-run" class="vs-btn gold" style="width:100%;font-size:16px;padding:11px;">▶ 立即出发狩猎</button>
     </div>
   </div>
@@ -619,6 +621,7 @@
           ❤️ <b id="hud-hp" style="color:#69f0ae;">100/100</b> · 🎲<b id="hud-rerolls" style="color:#80d8ff;">3</b> · 🚫<b id="hud-banishes" style="color:#ff8a80;">2</b>
         </div>
         <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;">
+          <button id="btn-atlas" class="vs-btn blue" style="padding:3px 6px;font-size:10px;">地图</button>
           <button id="btn-inspect" class="vs-btn gold" style="padding:3px 6px;font-size:10px;">📋 详情</button>
           <button id="btn-bgm" class="vs-btn blue" style="padding:3px 6px;font-size:10px;">🎵</button>
           <button id="btn-pause" class="vs-btn" style="padding:3px 7px;font-size:10px;">⏸️</button>
